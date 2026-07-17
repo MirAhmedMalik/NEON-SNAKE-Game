@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Snake — Ultimate Edition</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+
+        <!-- HUD -->
+        <div class="hud">
+            <div class="score-panel" id="score-container">
+                <span class="label">SCORE</span>
+                <span class="value" id="current-score">0</span>
+            </div>
+            <div class="score-panel hidden" id="moves-container">
+                <span class="label">MOVES</span>
+                <span class="value text-warning" id="moves-left">0</span>
+            </div>
+            <div class="score-panel hidden" id="timer-container">
+                <span class="label">TIME</span>
+                <span class="value" id="time-left">60</span>
+            </div>
+            <div class="score-panel" id="rewind-container">
+                <span class="label">REWIND</span>
+                <div id="rewind-dots" class="rewind-dots">
+                    <span class="rw-dot active"></span>
+                    <span class="rw-dot active"></span>
+                    <span class="rw-dot active"></span>
+                </div>
+            </div>
+            <div class="score-panel" id="hi-score-container">
+                <span class="label">BEST</span>
+                <span class="value" id="high-score">0</span>
+            </div>
+            <button id="btn-pause-ingame" class="btn-icon">⏸</button>
+        </div>
+
+        <!-- Canvas -->
+        <div class="canvas-wrapper" id="canvas-wrapper">
+            <canvas id="gameCanvas" width="600" height="600"></canvas>
+
+            <!-- Non-blocking overlays -->
+            <div id="toast-overlay" class="overlay-fluid">
+                <h2 id="toast-text"></h2>
+            </div>
+            <div id="combo-overlay" class="overlay-fluid">
+                <span id="combo-text" class="combo-text"></span>
+            </div>
+            <div id="rewind-overlay" class="overlay-fluid hidden">
+                <h2 class="rewind-label">⏪ REWINDING</h2>
+            </div>
+            <div id="danger-border" class="danger-border hidden"></div>
+
+            <!-- SCREENS -->
+            <div id="screen-main" class="screen active fade-transition">
+                <h1 class="title-glow">NEON SNAKE</h1>
+                <p class="sub-label">— ULTIMATE EDITION —</p>
+                <div class="mode-cards">
+                    <div class="mode-card" id="card-arcade" tabindex="0">
+                        <div class="mode-icon">🎮</div>
+                        <div class="mode-name">ARCADE</div>
+                        <div class="mode-desc">Endless — obstacles &amp; powerups</div>
+                    </div>
+                    <div class="mode-card" id="card-zen" tabindex="0">
+                        <div class="mode-icon">☯</div>
+                        <div class="mode-name">ZEN</div>
+                        <div class="mode-desc">Ghost mode — no death possible</div>
+                    </div>
+                    <div class="mode-card" id="card-score" tabindex="0">
+                        <div class="mode-icon">⏱</div>
+                        <div class="mode-name">60 SEC</div>
+                        <div class="mode-desc">Max score before time runs out</div>
+                    </div>
+                    <div class="mode-card" id="card-puzzle" tabindex="0">
+                        <div class="mode-icon">🧩</div>
+                        <div class="mode-name">PUZZLE</div>
+                        <div class="mode-desc">Eat targets in order — limited moves</div>
+                    </div>
+                </div>
+                <button id="btn-ai-toggle" class="btn-toggle">AI RIVAL: <span id="ai-label">OFF</span></button>
+            </div>
+
+            <div id="screen-level-select" class="screen hidden fade-transition">
+                <h2 class="title-glow" style="font-size:1.8rem;">PUZZLE PROTOCOLS</h2>
+                <div class="level-grid" id="level-grid"></div>
+                <button id="btn-back-main" class="btn-sm">← BACK</button>
+            </div>
+
+            <div id="screen-pause" class="screen hidden fade-transition">
+                <h1 class="title-glow">PAUSED</h1>
+                <div class="btn-group">
+                    <button id="btn-resume">▶ RESUME</button>
+                    <button id="btn-quit-menu" class="btn-danger">✕ ABORT</button>
+                </div>
+            </div>
+
+            <div id="screen-game-over" class="screen hidden fade-transition">
+                <h1 id="go-title" class="text-danger">GAME OVER</h1>
+                <p id="go-reason" class="go-reason"></p>
+                <div class="score-breakdown" id="go-breakdown">
+                    <div class="score-row"><span>Base Score</span><span id="go-base">0</span></div>
+                    <div class="score-row"><span>Combo Bonus</span><span id="go-combo">0</span></div>
+                    <div class="score-row total"><span>TOTAL</span><span id="go-total">0</span></div>
+                </div>
+                <div class="btn-group row">
+                    <button id="btn-restart">↺ RETRY</button>
+                    <button id="btn-go-menu" class="btn-sm btn-danger">MENU</button>
+                </div>
+            </div>
+
+            <div id="screen-level-clear" class="screen hidden fade-transition">
+                <h1 class="win-title">CLEARED!</h1>
+                <div class="score-breakdown">
+                    <div class="score-row total"><span>Moves Left</span><span id="lc-moves">0</span></div>
+                </div>
+                <div class="btn-group row">
+                    <button id="btn-next-level">NEXT →</button>
+                    <button id="btn-lc-menu" class="btn-sm">MENU</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="powerup-status" id="powerup-status"></div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

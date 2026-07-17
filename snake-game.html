@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Neon Snake</title>
+<style>
+  :root {
+    --bg: #0a0e14;
+    --grid: #121826;
+    --neon: #39ff88;
+    --neon-glow: #39ff8866;
+    --neon-head: #b6ffd8;
+    --accent: #ff3860;
+    --text: #e8f0f2;
+    --muted: #6b7785;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: radial-gradient(ellipse at top, #10141f 0%, #05070b 100%);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    width: 100%;
+    padding: 12px;
+  }
+
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    max-width: 520px;
+    margin-bottom: 10px;
+    font-size: 15px;
+    letter-spacing: 0.5px;
+  }
+
+  #hud .stat {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 6px 16px;
+    min-width: 80px;
+  }
+
+  .combo-badge {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    background: linear-gradient(135deg, #ffd700, #ff9f1c);
+    color: #241300;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    box-shadow: 0 0 10px #ffd70099;
+    opacity: 0;
+    transform: scale(0.5);
+    pointer-events: none;
+  }
+  .combo-badge.show {
+    opacity: 1;
+    transform: scale(1);
+    animation: comboPop 0.28s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes comboPop {
+    0% { transform: scale(0.4); }
+    60% { transform: scale(1.35); }
+    100% { transform: scale(1); }
+  }
+
+  #toast {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-30px);
+    background: rgba(10,14,20,0.92);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--neon);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    box-shadow: 0 0 20px var(--neon-glow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 20;
+    white-space: nowrap;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  #hud .stat .label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+  }
+
+  #hud .stat .value {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--neon);
+    text-shadow: 0 0 8px var(--neon-glow);
+  }
+
+  #hud .stat.high .value { color: var(--accent); text-shadow: 0 0 8px #ff386066; }
+
+  #board-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    aspect-ratio: 1 / 1;
+    border-radius: 16px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 20px 60px rgba(0,0,0,0.6), inset 0 0 40px rgba(57,255,136,0.03);
+    overflow: hidden;
+    background: var(--grid);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(5,7,11,0.86);
+    backdrop-filter: blur(4px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 14px;
+    padding: 20px;
+    transition: opacity 0.25s ease;
+  }
+
+  #overlay h1 {
+    font-size: 30px;
+    margin: 0;
+    color: var(--neon);
+    text-shadow: 0 0 16px var(--neon-glow);
+    letter-spacing: 2px;
+  }
+
+  #overlay p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    max-width: 320px;
+    line-height: 1.5;
+  }
+
+  .btn {
+    background: linear-gradient(135deg, var(--neon), #1fcf6a);
+    color: #05130a;
+    border: none;
+    padding: 12px 30px;
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 999px;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    box-shadow: 0 0 20px var(--neon-glow);
+    transition: transform 0.15s ease;
+  }
+  .btn:active { transform: scale(0.95); }
+
+  #footer-hint {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  #buffBar {
+    display: flex;
+    gap: 8px;
+    min-height: 22px;
+    margin-bottom: 6px;
+    width: 100%;
+    max-width: 520px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .buff-chip {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    color: #05130a;
+    animation: chipIn 0.2s ease;
+    white-space: nowrap;
+  }
+  .buff-chip.speed { background: #3b82f6; box-shadow: 0 0 10px #3b82f688; }
+  .buff-chip.shrink { background: #a855f7; box-shadow: 0 0 10px #a855f788; }
+  .buff-chip.shield { background: #22d3ee; box-shadow: 0 0 10px #22d3ee88; }
+  .buff-chip.magnet { background: #f97316; box-shadow: 0 0 10px #f9731688; }
+  .buff-chip.phase { background: #94a3b8; box-shadow: 0 0 10px #94a3b888; }
+
+  @keyframes chipIn {
+    from { transform: scale(0.6); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  #pauseBtn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: var(--text);
+    border-radius: 8px;
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+    cursor: pointer;
+    z-index: 5;
+  }
+
+  @media (max-width: 480px) {
+    #hud .stat { min-width: 64px; padding: 5px 10px; }
+    #hud .stat .value { font-size: 16px; }
+    #overlay h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="stat">
+      <span class="label">Score</span>
+      <span class="value" id="scoreVal">0</span>
+      <span class="combo-badge" id="comboBadge"></span>
+    </div>
+    <div class="stat high">
+      <span class="label">Best</span>
+      <span class="value" id="highVal">0</span>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="buffBar"></div>
+
+  <div id="board-wrap">
+    <button id="pauseBtn">⏸</button>
+    <canvas id="board"></canvas>
+    <div id="overlay">
+      <h1 id="overlayTitle">NEON SNAKE</h1>
+      <p id="overlayText">Arrow keys / WASD on desktop, swipe on mobile.<br>Edges wrap around — no walls to fear.<br><br>
+      <span style="color:#ff3860">●</span> Normal &nbsp;
+      <span style="color:#3b82f6">●</span> Speed &nbsp;
+      <span style="color:#a855f7">●</span> Shrink &nbsp;
+      <span style="color:#ffd700">●</span> Golden<br><br>
+      🛡 Shield &nbsp; 🧲 Magnet &nbsp; 👻 Phase<br>
+      <span style="color:#6b7785">Watch for shifting obstacle blocks!</span><br>
+      <span style="color:#ffd700">Eat fast for combo multipliers — the game speeds up over time.</span></p>
+      <button class="btn" id="startBtn">Start Game</button>
+    </div>
+  </div>
+
+  <div id="footer-hint">Tap ⏸ to pause · Swipe or use arrow keys to steer</div>
+</div>
+
+<script>
+(function () {
+  const GRID_SIZE = 20;
+  const BASE_MOVE_INTERVAL = 120; // ms per grid step (logic tick) at normal speed
+  const STORAGE_KEY = 'neonSnakeHighScore';
+
+  const FOOD_TYPES = {
+    normal: { color: '#ff3860', glow: '#ff3860', chance: 0.60 },
+    speed:  { color: '#3b82f6', glow: '#3b82f6', chance: 0.17 },
+    shrink: { color: '#a855f7', glow: '#a855f7', chance: 0.17 },
+    golden: { color: '#ffd700', glow: '#ffd700', chance: 0.06 }
+  };
+
+  const POWERUP_TYPES = {
+    shield: { color: '#22d3ee', glyph: '🛡' },
+    magnet: { color: '#f97316', glyph: '🧲' },
+    phase:  { color: '#94a3b8', glyph: '👻' }
+  };
+  const POWERUP_KEYS = Object.keys(POWERUP_TYPES);
+  const POWERUP_LIFETIME = 10000;      // ms a spawned power-up stays before despawning
+  const POWERUP_SPAWN_INTERVAL = 9000; // ms between spawn attempts once none is on the board
+
+  const OBSTACLE_COUNT = 3;
+  const OBSTACLE_MAX = 6;
+  const OBSTACLE_SHIFT_INTERVAL = 30000; // ms between obstacle relocations
+  const OBSTACLE_WARNING_LEAD = 2000;    // ms of flashing warning before a shift
+
+  const COMBO_WINDOW = 2000;   // ms allowed between food pickups to keep the combo alive
+  const COMBO_MAX = 5;
+  const DIFFICULTY_INTERVAL = 30000; // ms of survival between difficulty bumps
+  const DIFFICULTY_SPEED_STEP = 0.92; // each level multiplies the base interval by this (faster)
+
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlayTitle');
+  const overlayText = document.getElementById('overlayText');
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const scoreVal = document.getElementById('scoreVal');
+  const highVal = document.getElementById('highVal');
+  const buffBar = document.getElementById('buffBar');
+  const comboBadge = document.getElementById('comboBadge');
+  const toastEl = document.getElementById('toast');
+
+  // particles for eat-feedback bursts
+  let particles = [];
+
+  // simple WebAudio blips, created lazily after first user gesture
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    return audioCtx;
+  }
+  function playTone(freq, duration = 0.09, type = 'sine') {
+    try {
+      const ac = ensureAudio();
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.12, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start();
+      osc.stop(ac.currentTime + duration);
+    } catch (e) { /* audio not available, fail silently */ }
+  }
+
+  let cellPx = 0;
+  let dpr = window.devicePixelRatio || 1;
+
+  function resizeCanvas() {
+    const wrap = document.getElementById('board-wrap');
+    const size = wrap.clientWidth;
+    cellPx = size / GRID_SIZE;
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    canvas.style.width = size + 'px';
+    canvas.style.height = size + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  // ---- Game state ----
+  let snake, dir, nextDir, food, score, highScore, running, paused, gameOver;
+  let lastTick = 0;
+  let animFrame = null;
+  let growPending = 0;          // extra ticks to skip tail-pop (golden food growth)
+  let speedMultiplier = 1;
+  let speedBoostUntil = 0;
+  let speedBoostType = null;    // 'speed' | 'shrink' | null, for the buff chip label
+
+  let obstacles = [];
+  let obstacleShiftAt = 0;
+  let obstacleWarning = false;
+
+  let powerup = null;           // { x, y, type, expiresAt } | null
+  let powerupSpawnAt = 0;
+
+  let shieldCharge = 0, shieldUntil = 0;
+  let magnetUntil = 0;
+  let phaseCharge = 0, phaseUntil = 0;
+
+  let comboMultiplier = 1;
+  let lastFoodEatenAt = 0;
+
+  let obstacleCount = OBSTACLE_COUNT;
+  let difficultyLevel = 0;
+  let nextDifficultyAt = 0;
+
+  function loadHighScore() {
+    return parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+  }
+  function saveHighScore(v) {
+    localStorage.setItem(STORAGE_KEY, String(v));
+  }
+
+  function resetState() {
+    const mid = Math.floor(GRID_SIZE / 2);
+    snake = [
+      { x: mid - 1, y: mid },
+      { x: mid - 2, y: mid },
+      { x: mid - 3, y: mid }
+    ];
+    dir = { x: 1, y: 0 };
+    nextDir = { x: 1, y: 0 };
+    score = 0;
+    running = true;
+    paused = false;
+    gameOver = false;
+    growPending = 0;
+    speedMultiplier = 1;
+    speedBoostUntil = 0;
+    speedBoostType = null;
+    particles = [];
+
+    shieldCharge = 0; shieldUntil = 0;
+    magnetUntil = 0;
+    phaseCharge = 0; phaseUntil = 0;
+    powerup = null;
+    powerupSpawnAt = Date.now() + 4000; // first power-up shows up a bit sooner than steady-state
+
+    comboMultiplier = 1;
+    lastFoodEatenAt = 0;
+    updateComboBadge(false);
+
+    obstacleCount = OBSTACLE_COUNT;
+    difficultyLevel = 0;
+    nextDifficultyAt = Date.now() + DIFFICULTY_INTERVAL;
+
+    obstacles = [];
+    placeObstacles();
+    obstacleShiftAt = Date.now() + OBSTACLE_SHIFT_INTERVAL;
+    obstacleWarning = false;
+
+    updateBuffBar();
+    placeFood();
+    updateHUD();
+  }
+
+  function cellFree(x, y, opts = {}) {
+    if (snake.some(s => s.x === x && s.y === y)) return false;
+    if (food && food.x === x && food.y === y) return false;
+    if (!opts.ignoreObstacles && obstacles.some(o => o.x === x && o.y === y)) return false;
+    if (!opts.ignorePowerup && powerup && powerup.x === x && powerup.y === y) return false;
+    return true;
+  }
+
+  function randomFreeCell(opts = {}) {
+    let pos, tries = 0;
+    do {
+      pos = { x: Math.floor(Math.random() * GRID_SIZE), y: Math.floor(Math.random() * GRID_SIZE) };
+      tries++;
+    } while (!cellFree(pos.x, pos.y, opts) && tries < 200);
+    return pos;
+  }
+
+  function placeObstacles() {
+    obstacles = [];
+    for (let i = 0; i < obstacleCount; i++) {
+      obstacles.push(randomFreeCell());
+    }
+  }
+
+  function maybeShiftObstacles() {
+    const now = Date.now();
+    if (now >= obstacleShiftAt - OBSTACLE_WARNING_LEAD && now < obstacleShiftAt) {
+      obstacleWarning = true;
+    }
+    if (now >= obstacleShiftAt) {
+      placeObstacles();
+      obstacleShiftAt = now + OBSTACLE_SHIFT_INTERVAL;
+      obstacleWarning = false;
+    }
+  }
+
+  function maybeSpawnPowerup() {
+    const now = Date.now();
+    if (powerup) {
+      if (now >= powerup.expiresAt) {
+        powerup = null;
+        powerupSpawnAt = now + POWERUP_SPAWN_INTERVAL;
+      }
+      return;
+    }
+    if (now >= powerupSpawnAt) {
+      const type = POWERUP_KEYS[Math.floor(Math.random() * POWERUP_KEYS.length)];
+      const pos = randomFreeCell();
+      powerup = { x: pos.x, y: pos.y, type, expiresAt: now + POWERUP_LIFETIME };
+    }
+  }
+
+  function activatePowerup(type) {
+    const now = Date.now();
+    switch (type) {
+      case 'shield':
+        shieldCharge = 1;
+        shieldUntil = now + 6000;
+        playTone(520, 0.12, 'triangle');
+        break;
+      case 'magnet':
+        magnetUntil = now + 5000;
+        playTone(300, 0.12, 'sine');
+        break;
+      case 'phase':
+        phaseCharge = 1;
+        phaseUntil = now + 8000;
+        playTone(200, 0.14, 'square');
+        break;
+    }
+    spawnParticles(powerup.x, powerup.y, POWERUP_TYPES[type].color, 18);
+    powerup = null;
+    powerupSpawnAt = now + POWERUP_SPAWN_INTERVAL;
+    updateBuffBar();
+  }
+
+  function moveFoodTowardHead(headX, headY) {
+    if (Date.now() >= magnetUntil) return;
+    const dist = Math.abs(food.x - headX) + Math.abs(food.y - headY);
+    if (dist > 7 || dist === 0) return;
+    let nx = food.x, ny = food.y;
+    if (food.x !== headX) nx += food.x < headX ? 1 : -1;
+    else if (food.y !== headY) ny += food.y < headY ? 1 : -1;
+    if (cellFree(nx, ny, { ignorePowerup: true }) || (nx === headX && ny === headY)) {
+      food.x = nx;
+      food.y = ny;
+    }
+  }
+
+  function pickFoodType() {
+    const r = Math.random();
+    let acc = 0;
+    for (const key in FOOD_TYPES) {
+      acc += FOOD_TYPES[key].chance;
+      if (r <= acc) return key;
+    }
+    return 'normal';
+  }
+
+  function placeFood() {
+    const pos = randomFreeCell();
+    pos.type = pickFoodType();
+    food = pos;
+  }
+
+  function baseIntervalForDifficulty() {
+    return Math.max(45, BASE_MOVE_INTERVAL * Math.pow(DIFFICULTY_SPEED_STEP, difficultyLevel));
+  }
+
+  function currentMoveInterval() {
+    const base = baseIntervalForDifficulty();
+    if (Date.now() < speedBoostUntil) {
+      return base / speedMultiplier;
+    }
+    return base;
+  }
+
+  function maybeAdvanceDifficulty() {
+    const now = Date.now();
+    if (now < nextDifficultyAt) return;
+    difficultyLevel++;
+    nextDifficultyAt = now + DIFFICULTY_INTERVAL;
+    if (obstacleCount < OBSTACLE_MAX) {
+      obstacleCount++;
+      placeObstacles(); // reflect the new obstacle immediately
+    }
+    showToast('⚡ Speed Up! Level ' + (difficultyLevel + 1));
+  }
+
+  function showToast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+
+  function updateComboBadge(justIncreased) {
+    if (comboMultiplier <= 1) {
+      comboBadge.classList.remove('show');
+      return;
+    }
+    comboBadge.textContent = 'x' + comboMultiplier;
+    if (justIncreased) {
+      comboBadge.classList.remove('show');
+      // force reflow so the pop animation restarts each time the combo grows
+      void comboBadge.offsetWidth;
+    }
+    comboBadge.classList.add('show');
+  }
+
+  function updateBuffBar() {
+    buffBar.innerHTML = '';
+    const now = Date.now();
+
+    function addChip(cls, label, secs) {
+      const chip = document.createElement('div');
+      chip.className = 'buff-chip ' + cls;
+      chip.textContent = label + (secs != null ? ' ' + secs + 's' : '');
+      buffBar.appendChild(chip);
+    }
+
+    if (speedBoostType && now < speedBoostUntil) {
+      const secs = Math.max(0, Math.ceil((speedBoostUntil - now) / 1000));
+      addChip(speedBoostType, speedBoostType === 'speed' ? '⚡ Speed Boost' : '🔮 Shrink Boost', secs);
+    } else if (speedBoostType) {
+      speedBoostType = null;
+    }
+
+    if (shieldCharge > 0 && now < shieldUntil) {
+      addChip('shield', '🛡 Shield Ready', Math.max(0, Math.ceil((shieldUntil - now) / 1000)));
+    }
+    if (now < magnetUntil) {
+      addChip('magnet', '🧲 Magnet', Math.max(0, Math.ceil((magnetUntil - now) / 1000)));
+    }
+    if (phaseCharge > 0 && now < phaseUntil) {
+      addChip('phase', '👻 Phase Ready', Math.max(0, Math.ceil((phaseUntil - now) / 1000)));
+    }
+  }
+
+  function spawnParticles(gridX, gridY, color, count = 14) {
+    const cx = gridX * cellPx + cellPx / 2;
+    const cy = gridY * cellPx + cellPx / 2;
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const speed = 1.2 + Math.random() * 2.2;
+      particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        decay: 0.03 + Math.random() * 0.02,
+        size: 2 + Math.random() * 2.5,
+        color
+      });
+    }
+  }
+
+  function updateParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      p.life -= p.decay;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function drawParticles() {
+    for (const p of particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(p.life, 0);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function updateHUD() {
+    scoreVal.textContent = score;
+    highVal.textContent = highScore;
+  }
+
+  function wrap(v) {
+    if (v < 0) return GRID_SIZE - 1;
+    if (v >= GRID_SIZE) return 0;
+    return v;
+  }
+
+  function tick() {
+    dir = nextDir;
+    const head = snake[0];
+    const newHead = { x: wrap(head.x + dir.x), y: wrap(head.y + dir.y) };
+    const now = Date.now();
+
+    // obstacle collision — a phase charge lets you pass through once
+    if (obstacles.some(o => o.x === newHead.x && o.y === newHead.y)) {
+      if (phaseCharge > 0 && now < phaseUntil) {
+        phaseCharge = 0;
+        spawnParticles(newHead.x, newHead.y, POWERUP_TYPES.phase.color, 10);
+        updateBuffBar();
+      } else {
+        endGame();
+        return;
+      }
+    }
+
+    // self collision — a shield charge lets you pass through once
+    if (snake.some(s => s.x === newHead.x && s.y === newHead.y)) {
+      if (shieldCharge > 0 && now < shieldUntil) {
+        shieldCharge = 0;
+        spawnParticles(newHead.x, newHead.y, POWERUP_TYPES.shield.color, 10);
+        updateBuffBar();
+      } else {
+        endGame();
+        return;
+      }
+    }
+
+    moveFoodTowardHead(newHead.x, newHead.y);
+
+    snake.unshift(newHead);
+
+    const ateFood = newHead.x === food.x && newHead.y === food.y;
+
+    if (ateFood) {
+      handleFoodEaten(food.type, food.x, food.y);
+      placeFood();
+    } else if (growPending > 0) {
+      growPending--; // extra growth from golden food, skip the pop
+    } else {
+      snake.pop();
+    }
+
+    if (powerup && newHead.x === powerup.x && newHead.y === powerup.y) {
+      activatePowerup(powerup.type);
+    }
+  }
+
+  function handleFoodEaten(type, gx, gy) {
+    const info = FOOD_TYPES[type];
+    spawnParticles(gx, gy, info.color);
+
+    const now = Date.now();
+    if (lastFoodEatenAt && now - lastFoodEatenAt <= COMBO_WINDOW) {
+      comboMultiplier = Math.min(COMBO_MAX, comboMultiplier + 1);
+    } else {
+      comboMultiplier = 1;
+    }
+    lastFoodEatenAt = now;
+    updateComboBadge(true);
+
+    switch (type) {
+      case 'normal':
+        score += 10 * comboMultiplier;
+        playTone(440, 0.08);
+        break;
+
+      case 'speed':
+        score += 10 * comboMultiplier;
+        speedMultiplier = 2;
+        speedBoostUntil = now + 5000;
+        speedBoostType = 'speed';
+        playTone(660, 0.1, 'triangle');
+        break;
+
+      case 'shrink':
+        score += 5 * comboMultiplier;
+        // net -2 length: the unshift already added 1, so remove up to 3 to land at -2
+        for (let i = 0; i < 3 && snake.length > 3; i++) snake.pop();
+        speedMultiplier = 1.6;
+        speedBoostUntil = now + 8000;
+        speedBoostType = 'shrink';
+        playTone(330, 0.1, 'sawtooth');
+        break;
+
+      case 'golden':
+        score += 25 * comboMultiplier;
+        growPending += 3; // grow 3 extra segments beyond the default +1
+        playTone(880, 0.15, 'square');
+        break;
+    }
+    updateHUD();
+    updateBuffBar();
+  }
+
+  function endGame() {
+    running = false;
+    gameOver = true;
+    if (score > highScore) {
+      highScore = score;
+      saveHighScore(highScore);
+    }
+    updateHUD();
+    overlayTitle.textContent = 'GAME OVER';
+    overlayText.innerHTML = `Score: <strong style="color:var(--neon)">${score}</strong> &nbsp;|&nbsp; Best: <strong style="color:var(--accent)">${highScore}</strong>`;
+    startBtn.textContent = 'Play Again';
+    overlay.style.display = 'flex';
+  }
+
+  // ---- Rendering with interpolation ----
+  function draw(progress) {
+    const w = canvas.width / dpr;
+    const h = canvas.height / dpr;
+    ctx.clearRect(0, 0, w, h);
+
+    // subtle grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < GRID_SIZE; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * cellPx, 0);
+      ctx.lineTo(i * cellPx, h);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i * cellPx);
+      ctx.lineTo(w, i * cellPx);
+      ctx.stroke();
+    }
+
+    // obstacles (flash red-white just before they shift)
+    const flashOn = obstacleWarning && Math.floor(Date.now() / 150) % 2 === 0;
+    ctx.save();
+    for (const o of obstacles) {
+      const ox = o.x * cellPx;
+      const oy = o.y * cellPx;
+      ctx.fillStyle = flashOn ? '#ffffff' : '#3a1f28';
+      ctx.strokeStyle = flashOn ? '#ff3860' : '#5c2a38';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#ff3860';
+      ctx.shadowBlur = flashOn ? 16 : 4;
+      const pad = cellPx * 0.06;
+      roundRect(ctx, ox + pad, oy + pad, cellPx - pad * 2, cellPx - pad * 2, cellPx * 0.18);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // power-up (if one is on the board)
+    if (powerup) {
+      const pinfo = POWERUP_TYPES[powerup.type];
+      const px = powerup.x * cellPx + cellPx / 2;
+      const py = powerup.y * cellPx + cellPx / 2;
+      const pulseP = 0.5 + 0.5 * Math.sin(Date.now() / 180);
+      ctx.save();
+      ctx.shadowColor = pinfo.color;
+      ctx.shadowBlur = 12 + pulseP * 10;
+      ctx.fillStyle = pinfo.color + '33';
+      ctx.beginPath();
+      ctx.arc(px, py, cellPx * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = `${Math.floor(cellPx * 0.6)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pinfo.glyph, px, py + 1);
+      ctx.restore();
+    }
+
+    // food (pulsing glow, colored by type)
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 200);
+    const fx = food.x * cellPx + cellPx / 2;
+    const fy = food.y * cellPx + cellPx / 2;
+    const info = FOOD_TYPES[food.type] || FOOD_TYPES.normal;
+    const foodRadius = food.type === 'golden' ? cellPx * 0.36 : cellPx * 0.32;
+    ctx.save();
+    ctx.shadowColor = info.glow;
+    ctx.shadowBlur = 14 + pulse * (food.type === 'golden' ? 14 : 8);
+    ctx.fillStyle = info.color;
+    ctx.beginPath();
+    ctx.arc(fx, fy, foodRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    updateParticles();
+    drawParticles();
+
+    // snake with interpolated glide between previous and current position
+    for (let i = snake.length - 1; i >= 0; i--) {
+      const seg = snake[i];
+      let drawX = seg.x;
+      let drawY = seg.y;
+
+      // interpolate from previous frame position toward current using dir (only meaningful for head/tail during tick)
+      if (i === 0) {
+        drawX = seg.x - dir.x * (1 - progress);
+        drawY = seg.y - dir.y * (1 - progress);
+      } else {
+        const prevSeg = snake[i - 1];
+        // approximate: segment moves toward where segment ahead of it was
+        drawX = seg.x + (prevSeg.x - seg.x) * 0 ; // keep body snapped, glide only head for smoothness + perf
+        drawX = seg.x;
+        drawY = seg.y;
+      }
+
+      // handle wrap visually (avoid long streak across board)
+      const px = drawX * cellPx;
+      const py = drawY * cellPx;
+
+      const isHead = i === 0;
+      const t = i / Math.max(snake.length - 1, 1);
+      const alpha = 1 - t * 0.55;
+
+      ctx.save();
+      ctx.shadowColor = isHead ? '#b6ffd8' : '#39ff88';
+      ctx.shadowBlur = isHead ? 18 : 8;
+      ctx.fillStyle = isHead ? '#b6ffd8' : `rgba(57,255,136,${alpha})`;
+      const pad = cellPx * 0.08;
+      roundRect(ctx, px + pad, py + pad, cellPx - pad * 2, cellPx - pad * 2, cellPx * 0.28);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // ---- Main loop (decoupled render vs logic tick for smooth 60fps glide) ----
+  function loop(timestamp) {
+    if (!lastTick) lastTick = timestamp;
+    const elapsed = timestamp - lastTick;
+
+    if (running && !paused) {
+      const interval = currentMoveInterval();
+      if (elapsed >= interval) {
+        tick();
+        lastTick = timestamp;
+      }
+      maybeShiftObstacles();
+      maybeSpawnPowerup();
+      maybeAdvanceDifficulty();
+      if (comboMultiplier > 1 && Date.now() - lastFoodEatenAt > COMBO_WINDOW) {
+        comboMultiplier = 1;
+        updateComboBadge(false);
+      }
+      updateBuffBar();
+      const progress = Math.min(elapsed / interval, 1);
+      draw(progress);
+    } else {
+      draw(1);
+    }
+
+    animFrame = requestAnimationFrame(loop);
+  }
+
+  // ---- Input handling ----
+  function setDir(x, y) {
+    // prevent reversing directly into self
+    if (dir.x === -x && dir.y === -y && snake.length > 1) return;
+    nextDir = { x, y };
+  }
+
+  window.addEventListener('keydown', (e) => {
+    switch (e.key) {
+      case 'ArrowUp': case 'w': case 'W': setDir(0, -1); break;
+      case 'ArrowDown': case 's': case 'S': setDir(0, 1); break;
+      case 'ArrowLeft': case 'a': case 'A': setDir(-1, 0); break;
+      case 'ArrowRight': case 'd': case 'D': setDir(1, 0); break;
+      case ' ': togglePause(); break;
+    }
+  });
+
+  // swipe controls
+  let touchStartX = 0, touchStartY = 0;
+  const boardWrap = document.getElementById('board-wrap');
+  boardWrap.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+  }, { passive: true });
+
+  boardWrap.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    if (Math.abs(dx) < 20 && Math.abs(dy) < 20) return; // ignore taps
+    if (Math.abs(dx) > Math.abs(dy)) {
+      setDir(dx > 0 ? 1 : -1, 0);
+    } else {
+      setDir(0, dy > 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
+  function togglePause() {
+    if (!running) return;
+    paused = !paused;
+    pauseBtn.textContent = paused ? '▶' : '⏸';
+    if (paused) {
+      overlayTitle.textContent = 'PAUSED';
+      overlayText.textContent = 'Take a breath. Resume whenever you\'re ready.';
+      startBtn.textContent = 'Resume';
+      overlay.style.display = 'flex';
+    } else {
+      overlay.style.display = 'none';
+    }
+  }
+
+  pauseBtn.addEventListener('click', togglePause);
+
+  startBtn.addEventListener('click', () => {
+    if (paused) {
+      paused = false;
+      pauseBtn.textContent = '⏸';
+      overlay.style.display = 'none';
+      return;
+    }
+    overlay.style.display = 'none';
+    resetState();
+    lastTick = 0;
+  });
+
+  // ---- Init ----
+  highScore = loadHighScore();
+  updateHUD();
+  resizeCanvas();
+  resetState();
+  running = false; // wait for Start button
+  animFrame = requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
